@@ -1,0 +1,61 @@
+AR: MUAT DI MEJA? - PETUNJUK SINGKAT
+====================================
+
+Isi folder
+----------
+ar-meja/
+  index.html            -> beranda (home page + katalog barang)
+  ar.html               -> aplikasi AR
+  models.js             -> daftar barang (MODELS), dipakai index.html dan ar.html
+  BACA-SAYA.txt         -> file ini
+  models/
+    fotnon ar.glb       -> model patung yang dipakai aplikasi
+    sepatu.glb          -> model sepatu
+    mouse.glb           -> model mouse (hasil konversi dari mouse.obj Scaniverse)
+
+1. Model patung
+-----------------------------
+- Model patung sudah disimpan sebagai `models/fotnon ar.glb`.
+- Usahakan ukuran file di bawah 25 MB (batas upload lewat web GitHub).
+
+2. Cek di laptop (VS Code)
+--------------------------
+- Buka folder ar-meja di VS Code (File > Open Folder).
+- Pasang extension "Live Server".
+- Klik kanan index.html > "Open with Live Server". Beranda menampilkan katalog barang.
+- Tombol "Mulai AR" atau klik kartu barang membuka ar.html.
+- ar.html menampilkan model di atas grid (1 kotak grid = 10 cm) dan ukurannya dalam cm.
+- Tulisan "tidak mendukung WebXR AR" di laptop itu normal. AR hanya jalan di HP Android.
+- Jangan membuka index.html dengan klik dua kali: model tidak akan termuat.
+
+3. Kalau ukuran atau posisi model salah
+---------------------------------------
+Buka models.js, cari bagian "export const MODELS = [", lalu ubah:
+- scale: 1      -> model sudah dalam meter (benar)
+  scale: 0.01   -> jika ukuran tampil 100x terlalu besar
+  scale: 0.001  -> jika ukuran tampil 1000x terlalu besar
+- rotX: 0       -> ganti -90, 90, atau 180 jika model rebah atau terbalik
+Simpan (Ctrl+S). Live Server akan memuat ulang halaman otomatis.
+
+4. Coba di HP Android
+---------------------
+- Upload folder ini ke GitHub Pages:
+  a. Buat repository baru yang public, misalnya "ar-meja".
+  b. Add file > Upload files > drag index.html, ar.html, models.js, dan folder models.
+  c. Settings > Pages > Deploy from a branch > main > / (root) > Save.
+  d. Tunggu 1-2 menit. Alamat: https://NAMAKAMU.github.io/ar-meja/
+- Buka alamat itu di Chrome Android, lalu tekan "Mulai AR".
+- HP harus mendukung ARCore ("Google Play Services for AR" bisa diinstal dari Play Store).
+
+5. Cara pakai di AR
+-------------------
+1) Arahkan lingkaran putih ke tiap sudut meja, tekan "+ Sudut meja" (4 sudut, berurutan).
+2) Pilih benda, arahkan lingkaran ke meja, tekan "Taruh".
+3) Tap benda untuk memilih. "Pindah" lalu arahkan HP ke tujuan, tekan "Selesai pindah".
+4) Putar dengan tombol 5 atau 15 derajat.
+5) Garis hijau = MUAT. Garis merah = keluar meja atau bertabrakan.
+
+Sumber pihak lain yang dipakai (sebutkan di slide)
+--------------------------------------------------
+- three.js (r160), termasuk GLTFLoader, DRACOLoader, OrbitControls - lisensi MIT
+- WebXR Device API (Hit Test, DOM Overlay) di Google Chrome + ARCore

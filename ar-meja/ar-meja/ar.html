@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#161412">
+<title>AR Muat di Meja</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/800.css">
+<style>
+  :root {
+    --bg: #161412;
+    --glass: rgba(28, 25, 22, .92);
+    --glass-2: rgba(255, 255, 255, .06);
+    --line: rgba(255, 255, 255, .10);
+    --text: #f5f2ec;
+    --muted: #a8a29e;
+    --accent: #e07a45;
+    --accent-ink: #1c1917;
+    --ok: #22c55e;
+    --bad: #ef4444;
+    --warn: #f59e0b;
+    --side-w: 440px;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; }
+  button, input {
+    font: inherit; color: inherit; border: 0; background: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  button { cursor: pointer; user-select: none;
+           transition: transform .12s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease, opacity .2s ease; }
+  button:active:not(:disabled) { transform: scale(.96); }
+  .i { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor;
+       stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .glass { background: var(--glass); border: 1px solid var(--line);
+           box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+  .label { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ===== Badge status ===== */
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+           font-size: 12px; font-weight: 800; letter-spacing: .02em; border: 1px solid; line-height: 1.2; }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; flex: 0 0 auto; }
+  .badge.ok      { color: #86efac; background: rgba(34, 197, 94, .16);  border-color: rgba(34, 197, 94, .5); }
+  .badge.bad     { color: #fca5a5; background: rgba(239, 68, 68, .16);  border-color: rgba(239, 68, 68, .55); }
+  .badge.warn    { color: #fcd34d; background: rgba(245, 158, 11, .14); border-color: rgba(245, 158, 11, .5); }
+  .badge.neutral { color: var(--muted); background: var(--glass-2); border-color: var(--line); }
+  .badge.lg { font-size: 13px; padding: 7px 12px; }
+
+  /* =====================================================================
+     LAYAR PEMBUKA + KATALOG
+     HP     : judul di atas, pratinjau 3D di tengah, katalog = panel bawah
+              (geser ke samping; "Lihat semua" membuka katalog penuh).
+     Laptop : katalog = panel samping kiri, pratinjau 3D di kanan.
+     ===================================================================== */
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px;
+           padding: calc(16px + var(--sat)) 14px calc(14px + var(--sab)); pointer-events: none; }
+
+  .hero { animation: rise .5s ease both; }
+  .back-link { pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; margin: 0 0 12px -4px;
+               padding: 5px 10px 5px 4px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #d6d3d1;
+               text-decoration: none; background: var(--glass-2); border: 1px solid var(--line); }
+  .back-link:hover { border-color: rgba(224, 122, 69,.5); color: #fff; }
+  .back-link .i { width: 16px; height: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--accent-ink); flex: 0 0 auto;
+          background: var(--accent); }
+  .logo .i { width: 18px; height: 18px; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-text b { font-size: 14px; font-weight: 800; }
+  .brand-text small { font-size: 11px; color: var(--muted); }
+  .pill { margin-left: auto; font-size: 11px; font-weight: 700; color: #f6d2bd; padding: 5px 10px; border-radius: 999px;
+          background: rgba(224, 122, 69,.10); border: 1px solid rgba(224, 122, 69,.28); white-space: nowrap; }
+  .hero h1 { margin: 14px 0 6px; font-size: clamp(28px, 8vw, 46px); font-weight: 800; line-height: 1.05;
+             letter-spacing: -.025em; color: var(--text); }
+  .hero p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 440px; }
+
+  .stage-ui { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .preview-tag, .pill-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d6d3d1;
+                            background: rgba(0, 0, 0, .38); border: 1px solid var(--line); padding: 6px 11px; border-radius: 999px; }
+  .pill-btn { pointer-events: auto; font-weight: 600; }
+  .pill-btn:hover { border-color: rgba(224, 122, 69,.5); }
+  .preview-tag .i, .pill-btn .i { width: 14px; height: 14px; }
+
+  .side { pointer-events: auto; border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+          min-height: 0; animation: rise .5s .08s ease both; }
+  [hidden] { display: none !important; }
+  .cat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
+  .seg button { padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .seg button.on { color: var(--accent-ink); background: var(--accent); }
+  .pick-bar { display: flex; justify-content: space-between; align-items: center; min-height: 28px;
+              font-size: 12px; color: var(--muted); }
+  .pick-bar b { color: var(--text); }
+  .link-btn { font-size: 12.5px; font-weight: 700; color: var(--accent); padding: 6px 4px; display: inline-flex; align-items: center; gap: 4px; }
+  .link-btn .i { width: 16px; height: 16px; }
+
+  .tools { display: flex; flex-direction: column; gap: 8px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 14px;
+            background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--muted); }
+  .search:focus-within { border-color: rgba(224, 122, 69,.6); box-shadow: 0 0 0 3px rgba(224, 122, 69,.15); }
+  .search .i { width: 18px; height: 18px; }
+  .search input { flex: 1; min-width: 0; height: 100%; outline: 0; color: var(--text); font-size: 14px; }
+  .search input::placeholder { color: #78716c; }
+  #cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #cats:empty { display: none; }
+  #cats::-webkit-scrollbar { display: none; }
+  #cats button { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+                 background: var(--glass-2); border: 1px solid var(--line); color: #d6d3d1; }
+  #cats button.on { background: rgba(224, 122, 69,.18); border-color: var(--accent); color: #fbe7da; }
+
+  /* Kartu katalog */
+  #catalog { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+             margin: 0 -14px; padding: 2px 14px 4px; }
+  #catalog::-webkit-scrollbar { display: none; }
+  .card { flex: 0 0 128px; scroll-snap-align: start; display: flex; flex-direction: column; text-align: left; padding: 0;
+          border-radius: 16px; overflow: hidden; position: relative; background: var(--glass-2); border: 1px solid var(--line); }
+  .card:hover:not(:disabled) { border-color: rgba(255, 255, 255, .22); }
+  .card.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .card:disabled { opacity: .55; cursor: not-allowed; }
+  .thumb { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; color: #f0b48f; overflow: hidden;
+           background: rgba(255, 255, 255, .04); }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .thumb > .i { width: 30px; height: 30px; opacity: .7; }
+  .thumb.loading::after { content: ''; position: absolute; inset: 0; background-size: 200% 100%;
+                          background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .09) 50%, transparent 70%);
+                          animation: shimmer 1.3s linear infinite; }
+  .tag { position: absolute; left: 7px; top: 7px; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+         background: rgba(0, 0, 0, .5); border: 1px solid var(--line); color: #e7e5e4; max-width: 70%;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .check { position: absolute; right: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+           background: var(--accent); color: #1c1917; font-size: 12px; font-weight: 800;
+           opacity: 0; transform: scale(.6); transition: .2s ease; }
+  .card.sel .check { opacity: 1; transform: none; }
+  /* Mode Banyak: kotak centang selalu terlihat */
+  #catalog.multi .check { opacity: 1; transform: none; border-radius: 7px; color: transparent;
+                          background: rgba(0, 0, 0, .45); border: 1.5px solid rgba(255, 255, 255, .65); }
+  #catalog.multi .card.sel .check { color: #1c1917; background: var(--accent); border-color: var(--accent); }
+  .meta { padding: 8px 10px 10px; min-width: 0; }
+  .meta .name { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .fail { color: #fca5a5; font-weight: 700; }
+  .empty { grid-column: 1 / -1; padding: 24px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* Detail model terpilih (laptop) */
+  #detail { display: flex; gap: 12px; align-items: center; }
+  .dthumb { width: 76px; height: 76px; border-radius: 16px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden;
+            color: #f0b48f; border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .04); }
+  .dthumb img { width: 100%; height: 100%; object-fit: contain; }
+  .dbody { min-width: 0; }
+  .dname { font-size: 17px; font-weight: 800; margin: 2px 0 6px; }
+  .dims { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; }
+  .dim { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: 8px;
+         background: rgba(255, 255, 255, .07); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dim i { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--accent); }
+  .unit, .loading-txt { color: var(--muted); font-size: 12px; }
+  .desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .dmulti { width: 100%; }
+  .chosen-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 150px; overflow-y: auto; }
+  .chosen-item { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+  .chosen-item .ph { width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto; display: grid; place-items: center;
+                     overflow: hidden; color: #f0b48f; background: rgba(224, 122, 69,.12); }
+  .chosen-item .ph img { width: 100%; height: 100%; object-fit: contain; }
+  .chosen-item .ph .i { width: 16px; height: 16px; }
+  .chosen-item .n { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chosen-item .d { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .side-foot { display: flex; flex-direction: column; gap: 10px; }
+  .progress { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; border-radius: 4px; transition: width .3s ease;
+                background: var(--accent); }
+  .progress.done { display: none; }
+  #startMsg { white-space: pre-line; font-size: 12px; line-height: 1.45; color: var(--muted); text-align: center; }
+  #startBtn { pointer-events: auto; width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: center;
+              gap: 12px; border-radius: 16px; color: var(--accent-ink); background: var(--accent); }
+  #startBtn .i { width: 24px; height: 24px; }
+  .cta-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+  .cta-text b { font-size: 17px; font-weight: 800; letter-spacing: .01em; }
+  .cta-text small { font-size: 11.5px; font-weight: 600; opacity: .85; max-width: 220px;
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cta-text small:empty { display: none; }
+  #startBtn:disabled { background: #2b2723; color: #78716c; cursor: not-allowed; }
+  .hint { display: grid; gap: 4px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .hint div { display: flex; gap: 7px; align-items: flex-start; }
+  .hint .i { width: 14px; height: 14px; margin-top: 2px; color: #78716c; }
+
+  /* ----- HP ----- */
+  @media (max-width: 899.98px) {
+    .tools, #detail, .hint { display: none; }
+    #start.browsing .hero, #start.browsing .stage-ui { display: none; }
+    #start.browsing .side { flex: 1; }
+    #start.browsing .tools { display: flex; }
+    #start.browsing #catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start;
+                               grid-auto-rows: max-content;
+                               flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; margin: 0; padding: 2px; }
+    #start.browsing .card { flex: none; }
+  }
+  @media (max-width: 899.98px) and (max-height: 760px) {
+    .hero p { display: none; }
+    .hero h1 { margin-top: 10px; }
+  }
+
+  /* ----- Laptop / layar lebar (presentasi) ----- */
+  @media (min-width: 900px) {
+    #start { padding: 28px; gap: 18px; }
+    .hero, .side { width: var(--side-w); }
+    /* Panel samping boleh di-scroll; katalog tidak boleh menyusut sampai kartunya gepeng */
+    .side { flex: 1; padding: 16px; overflow-y: auto; scrollbar-width: thin; }
+    #browseBtn { display: none; }
+    #catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start;
+               grid-auto-rows: max-content; flex: 1 1 0; min-height: 190px;
+               overflow-x: hidden; overflow-y: auto; margin: 0; padding: 2px; scrollbar-width: thin; }
+    .side, #catalog, .chosen-list { scrollbar-color: #57534e transparent; }
+    .card { flex: none; }
+    .side-foot { border-top: 1px solid var(--line); padding-top: 14px; }
+    .stage-ui { position: absolute; left: calc(var(--side-w) + 56px); right: 28px; bottom: 28px; margin: 0; }
+  }
+  /* Laptop dengan layar pendek (mis. 1366 x 768): ringkas judul & petunjuk */
+  @media (min-width: 900px) and (max-height: 860px) {
+    #start { padding-top: 20px; padding-bottom: 20px; gap: 12px; }
+    .back-link { margin-bottom: 8px; }
+    .hero h1 { font-size: 34px; margin: 8px 0 0; }
+    .hero p, .hint, #detail { display: none; }   /* nama & ukuran sudah ada di kartu */
+    .side { gap: 10px; padding: 14px; }
+    .side-foot { gap: 8px; padding-top: 10px; }
+    #startBtn { min-height: 50px; }
+  }
+
+  /* =====================================================================
+     LAYAR AR
+     ===================================================================== */
+  #overlay { position: fixed; inset: 0; display: none; pointer-events: none; }
+  #info, #panel { position: absolute; left: 10px; right: 10px; max-width: 560px; margin: 0 auto;
+                  pointer-events: auto; border-radius: 20px; }
+  #info { top: calc(10px + var(--sat)); padding: 12px; font-size: 13px; line-height: 1.4; }
+  #panel { bottom: calc(10px + var(--sab)); padding: 10px 10px 12px; }
+
+  .info-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cur { display: flex; align-items: center; gap: 7px; color: var(--muted); min-width: 0; }
+  .cur .i { width: 16px; height: 16px; color: var(--accent); }
+  .cur b { color: var(--text); }
+  .kv { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 600; }
+  .kv .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .selcard { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--glass-2);
+             border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center;
+             gap: 8px 12px; flex-wrap: wrap; }
+  .selname { font-weight: 800; font-size: 14px; }
+  .seldim { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toast { margin-top: 8px; padding: 8px 11px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
+           background: rgba(224, 122, 69,.14); border: 1px solid rgba(224, 122, 69,.4); color: #f6d2bd; }
+
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 6px; }
+  #collapseBtn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-radius: 999px;
+                 font-size: 11px; font-weight: 600; color: var(--muted); background: var(--glass-2); border: 1px solid var(--line); }
+  #collapseBtn .i { width: 16px; height: 16px; transition: transform .2s ease; }
+  #panel.collapsed #collapseBtn .i { transform: rotate(180deg); }
+  #panel.collapsed .collapsible { display: none; }
+
+  #models { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px; }
+  #models::-webkit-scrollbar { display: none; }
+  #models button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 15px;
+                   border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--line); }
+  #models button:has(img) { padding-left: 5px; }
+  #models button img { width: 30px; height: 30px; border-radius: 50%; object-fit: contain; background: rgba(224, 122, 69,.15); }
+  #models button.sel { background: rgba(224, 122, 69,.18); border-color: var(--accent); color: #fbe7da;
+                       box-shadow: inset 0 0 0 1px var(--accent); }
+
+  .grp { margin-top: 10px; }
+  .grp > .label { margin: 0 2px 6px; display: block; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+         min-height: 56px; padding: 7px 4px; border-radius: 14px; font-size: 11.5px; font-weight: 600; line-height: 1.15;
+         text-align: center; background: rgba(255, 255, 255, .07); border: 1px solid var(--line); }
+  .btn.primary { color: var(--accent-ink); border-color: transparent; background: var(--accent); }
+  .btn.desk { color: #fde68a; border-color: rgba(245, 158, 11, .45); background: rgba(245, 158, 11, .14); }
+  .btn.danger { color: #fca5a5; }
+  .btn.on { color: var(--accent-ink); border-color: transparent; background: var(--text); }
+
+  @media (max-width: 360px) {
+    .btn { min-height: 52px; font-size: 10.5px; }
+    #info { font-size: 12px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="start">
+  <header class="hero">
+    <a href="index.html" class="back-link">
+      <svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Kembali ke beranda
+    </a>
+    <div class="brand">
+      <span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg></span>
+      <span class="brand-text"><b>AR Meja</b><small>Cek barang muat di meja</small></span>
+      <span class="pill" id="count">0 model</span>
+    </div>
+    <h1>AR: Muat di Meja?</h1>
+    <p>Pilih model dari katalog, taruh di meja sungguhan lewat kamera HP, lalu cek otomatis apakah bendanya muat.</p>
+  </header>
+
+  <div class="stage-ui">
+    <span class="preview-tag">
+      <svg class="i" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+      Pratinjau 3D &middot; 1 kotak = 10 cm
+    </span>
+    <button id="viewResetBtn" class="pill-btn" title="Kembali ke tampilan semua model">
+      <svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      Reset tampilan
+    </button>
+  </div>
+
+  <aside class="side glass">
+    <div class="cat-head">
+      <span class="label">Katalog</span>
+      <div class="seg" id="modeSeg" role="group" aria-label="Jumlah barang">
+        <button data-mode="single" class="on" title="Pilih satu barang saja">Satu</button>
+        <button data-mode="multi" title="Centang beberapa barang sekaligus">Banyak</button>
+      </div>
+      <button id="browseBtn" class="link-btn">Lihat semua
+        <svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="q" type="search" placeholder="Cari model…" autocomplete="off" aria-label="Cari model">
+      </label>
+      <div id="cats"></div>
+      <div class="pick-bar">
+        <span id="pickCount"></span>
+        <button id="pickAllBtn" class="link-btn" hidden>Pilih semua</button>
+      </div>
+    </div>
+    <div id="catalog"></div>
+
+    <div class="side-foot">
+      <div id="detail"></div>
+      <div class="progress" id="progress"><i id="progressBar"></i></div>
+      <div id="startMsg">Memuat model...</div>
+      <button id="startBtn" disabled>
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>
+        <span class="cta-text"><b>Mulai AR</b><small id="ctaModel"></small></span>
+      </button>
+      <div class="hint">
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-2a2 2 0 0 0-4 0"/></svg>
+          <span>Mode <b>Satu</b>: klik kartu untuk memilih 1 barang. Mode <b>Banyak</b>: centang beberapa barang. Pratinjau &amp; AR hanya menampilkan barang terpilih.</span></div>
+        <div><svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+          <span>AR butuh Chrome di HP Android yang mendukung ARCore.</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="overlay">
+  <div id="info" class="glass"></div>
+  <div id="panel" class="glass">
+    <div class="panel-head">
+      <span class="label">Benda</span>
+      <button id="collapseBtn" aria-label="Ringkas panel">Ringkas
+        <svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div id="models"></div>
+
+    <div class="grp">
+      <span class="label">Aksi</span>
+      <div class="grid4">
+        <button id="placeBtn" class="btn primary">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3v11M7 9l5 5 5-5M4 20h16"/></svg>
+          <span class="lbl">Taruh</span>
+        </button>
+        <button id="moveBtn" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+          <span class="lbl">Pindah</span>
+        </button>
+        <button id="nextBtn" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <span class="lbl">Berikutnya</span>
+        </button>
+        <button id="delBtn" class="btn danger">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+          <span class="lbl">Hapus</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grp collapsible">
+      <span class="label">Putar</span>
+      <div class="grid4">
+        <button id="rotL15" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="lbl">15&deg;</span>
+        </button>
+        <button id="rotL5" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="lbl">5&deg;</span>
+        </button>
+        <button id="rotR5" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span class="lbl">5&deg;</span>
+        </button>
+        <button id="rotR15" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span class="lbl">15&deg;</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grp collapsible">
+      <span class="label">Meja</span>
+      <div class="grid4">
+        <button id="cornerBtn" class="btn desk">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 9v12h12"/><path d="M17 3v8M13 7h8"/></svg>
+          <span class="lbl">+ Sudut</span>
+        </button>
+        <button id="clearDeskBtn" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8"/><path d="M8 10l6 6"/></svg>
+          <span class="lbl">Ulang meja</span>
+        </button>
+        <button id="resetBtn" class="btn danger">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.4 6.4L3 16M3 21v-5h5"/></svg>
+          <span class="lbl">Reset semua</span>
+        </button>
+        <button id="exitBtn" class="btn">
+          <svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          <span class="lbl">Keluar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// ===== DAFTAR MODEL: ada di models.js (dipakai juga oleh beranda index.html) =====
+import { MODELS } from './models.js';
+
+// Tabrakan lebih kecil dari ini (meter) diabaikan
+const OVERLAP_TOLERANCE = 0.005;
+// true = tampilkan tekstur foto apa adanya (cocok untuk model fotogrametri)
+const UNLIT = true;
+// =======================================================================
+
+const $ = (id) => document.getElementById(id);
+const startEl = $('start'), overlayEl = $('overlay'), infoEl = $('info');
+
+// ===== Bantuan tampilan (UI) =====
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON_CUBE = '<svg class="i" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>';
+const ICON_WARN = '<svg class="i" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>';
+const cm = (v) => (v * 100).toFixed(1);
+let lastInfoHtml = '';
+const thumbs = [];                              // gambar mini tiap model (data URL)
+const loadState = MODELS.map(() => 'loading');  // 'loading' | 'ok' | 'fail'
+let thumbRenderer = null, overview = null, tween = null, BASE_FOV = 70;
+let query = '', activeCat = 'Semua';
+// Barang yang dipilih untuk pratinjau & AR. Mode 'single' = 1 barang, 'multi' = banyak.
+const chosen = new Set([0]);
+let pickMode = 'single', previewReady = false;
+
+let renderer, scene, camera, session, refSpace, hitTestSource;
+let reticle, controls;
+const previewGroup = new THREE.Group();   // tampilan 3D sebelum masuk AR
+const raycaster = new THREE.Raycaster();
+const templates = [];      // { name, wrap, size }
+const placed = [];         // { name, obj, size, line }
+const nameCounter = {};
+const deskPts = [];        // THREE.Vector3 sudut meja
+let deskLine = null;
+let selected = null, moveMode = false, modelIndex = 0, toast = '', toastUntil = 0;
+
+init();
+
+function init() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 20);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888899, 2.5));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.5);
+  dir.position.set(0.5, 1, 0.3);
+  scene.add(dir);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  // Penanda titik tengah layar (tempat benda/sudut meja akan ditaruh)
+  reticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.015, 0.022, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  reticle.matrixAutoUpdate = false;
+  reticle.visible = false;
+  scene.add(reticle);
+
+  // Pratinjau 3D (sebelum AR): bisa dicek di laptop maupun HP
+  camera.position.set(0, 0.4, 0.8);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0.1, 0);
+  const grid = new THREE.GridHelper(1, 10, 0x888888, 0x444444); // 1 m, kotak 10 cm
+  previewGroup.add(grid);
+  scene.add(previewGroup);
+  renderer.setAnimationLoop(onFrame);
+
+  // Tombol di panel tidak boleh dianggap tap ke dunia AR
+  for (const el of [$('panel'), $('info')]) {
+    el.addEventListener('beforexrselect', (e) => e.preventDefault());
+  }
+
+  buildModelButtons();
+  bindButtons();
+  setupUI();
+  loadModels();
+}
+
+async function loadModels() {
+  const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  loader.setDRACOLoader(draco);
+
+  const errors = [];
+  for (let i = 0; i < MODELS.length; i++) {
+    $('startMsg').textContent = `Memuat model ${i + 1}/${MODELS.length}...`;
+    try {
+      const gltf = await loader.loadAsync(MODELS[i].file);
+      const model = gltf.scene;
+      fixMaterials(model);
+      model.scale.setScalar(MODELS[i].scale ?? 1);
+      model.rotation.x = THREE.MathUtils.degToRad(MODELS[i].rotX ?? 0);
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      // Geser supaya dasar benda di y = 0 dan pusatnya di tengah (pivot otomatis di dasar)
+      model.position.set(-center.x, -box.min.y, -center.z);
+      const wrap = new THREE.Group();
+      wrap.add(model);
+      templates[i] = { name: MODELS[i].name, wrap, size };
+    } catch (err) {
+      errors.push(MODELS[i].file);
+    }
+    onModelProgress(i);   // perbarui kartu katalog + gambar mini
+  }
+
+  const ok = templates.filter(Boolean).length;
+  const msg = errors.length
+    ? `${ok} model termuat. Gagal: ${errors.join(', ')}`
+    : `${ok} model siap.`;
+  // Ukuran tiap model (P x L x T) ditampilkan di katalog
+  $('startMsg').textContent = msg;
+  buildPreview();
+  onModelsLoaded();
+
+  if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar'))) {
+    $('startMsg').textContent += '\nHP/browser ini tidak mendukung WebXR AR.';
+    return;
+  }
+  $('startBtn').disabled = ok === 0;
+  $('startBtn').onclick = startAR;
+}
+
+// ===== Katalog (hanya tampilan) =====
+
+function setupUI() {
+  BASE_FOV = camera.fov;
+  $('count').textContent = `${MODELS.length} model`;
+  // Dibuka dari beranda: ar.html?model=<indeks> langsung memilih model itu
+  const fromUrl = parseInt(new URLSearchParams(location.search).get('model'), 10);
+  if (Number.isInteger(fromUrl) && fromUrl >= 0 && fromUrl < MODELS.length) {
+    chosen.clear();
+    chosen.add(fromUrl);
+    setActive(fromUrl);
+  }
+  renderCats();
+  applyChosen();
+
+  $('catalog').addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (card && !card.disabled) pick(+card.dataset.i);
+  });
+  $('modeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.mode !== pickMode) setMode(b.dataset.mode);
+  });
+  $('pickAllBtn').onclick = () => {
+    filteredIndices().filter((i) => loadState[i] === 'ok').forEach((i) => chosen.add(i));
+    applyChosen();
+  };
+  $('q').addEventListener('input', (e) => { query = e.target.value; renderCatalog(); });
+  $('cats').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    activeCat = b.dataset.cat;
+    renderCats();
+    renderCatalog();
+  });
+  $('browseBtn').onclick = () => setBrowsing(!startEl.classList.contains('browsing'));
+  $('viewResetBtn').onclick = () => { if (overview) flyTo(overview.pos, overview.target); };
+
+  // Geser/zoom manual membatalkan animasi kamera
+  renderer.domElement.addEventListener('pointerdown', () => { tween = null; });
+  renderer.domElement.addEventListener('wheel', () => { tween = null; }, { passive: true });
+
+  addEventListener('resize', updateViewOffset);
+  renderer.xr.addEventListener('sessionstart', () => camera.clearViewOffset());
+  renderer.xr.addEventListener('sessionend', () => setTimeout(() => {
+    renderCatalog();
+    renderDetail();
+    updateViewOffset();
+  }, 100));
+  updateViewOffset();
+}
+
+function onModelProgress(i) {
+  loadState[i] = templates[i] ? 'ok' : 'fail';
+  makeThumb(i);
+  $('progressBar').style.width = `${((i + 1) / MODELS.length) * 100}%`;
+  renderCatalog();
+  if (chosen.has(i)) renderDetail();
+}
+
+function onModelsLoaded() {
+  if (thumbRenderer) { thumbRenderer.dispose(); thumbRenderer.forceContextLoss(); thumbRenderer = null; }
+  $('progress').classList.add('done');
+  // Buang pilihan yang gagal dimuat; jika kosong, pilih model pertama yang berhasil
+  for (const i of [...chosen]) if (!templates[i]) chosen.delete(i);
+  if (!chosen.size) {
+    const j = templates.findIndex(Boolean);
+    if (j >= 0) chosen.add(j);
+  }
+  previewReady = true;
+  applyChosen();
+  decorateModelChips();
+  updateViewOffset();
+  setTimeout(updateViewOffset, 700);   // setelah animasi masuk selesai
+}
+
+const dimChips = (s) =>
+  `<span class="dim"><i>P</i>${cm(s.x)}</span><span class="dim"><i>L</i>${cm(s.z)}</span>` +
+  `<span class="dim"><i>T</i>${cm(s.y)}</span><span class="unit">cm</span>`;
+
+function renderCats() {
+  const cats = [...new Set(MODELS.map((m) => m.category).filter(Boolean))];
+  $('cats').innerHTML = cats.length
+    ? ['Semua', ...cats].map((c) =>
+        `<button data-cat="${esc(c)}" class="${c === activeCat ? 'on' : ''}">${esc(c)}</button>`).join('')
+    : '';
+}
+
+// Indeks model yang lolos pencarian & filter kategori
+function filteredIndices() {
+  const q = query.trim().toLowerCase();
+  return MODELS.map((m, i) => i).filter((i) => {
+    const m = MODELS[i];
+    return (activeCat === 'Semua' || m.category === activeCat) &&
+      (!q || [m.name, m.category, m.desc].filter(Boolean).join(' ').toLowerCase().includes(q));
+  });
+}
+
+function renderCatalog() {
+  const items = filteredIndices().map((i) => ({ m: MODELS[i], i }));
+  $('catalog').classList.toggle('multi', pickMode === 'multi');
+  $('pickCount').innerHTML = `<b>${chosen.size}</b> dari ${MODELS.length} barang dipilih`;
+
+  $('catalog').innerHTML = items.length ? items.map(({ m, i }) => {
+    const st = loadState[i], t = templates[i];
+    const pic = thumbs[i] ? `<img src="${thumbs[i]}" alt="" draggable="false">` : (st === 'fail' ? ICON_WARN : ICON_CUBE);
+    const sub = st === 'ok' ? `${cm(t.size.x)} × ${cm(t.size.z)} × ${cm(t.size.y)} cm`
+              : st === 'fail' ? '<span class="fail">Gagal dimuat</span>' : 'Memuat…';
+    return `<button class="card${chosen.has(i) ? ' sel' : ''}" data-i="${i}"${st === 'fail' ? ' disabled' : ''}>` +
+      `<div class="thumb${st === 'loading' ? ' loading' : ''}">${pic}` +
+      (m.category ? `<span class="tag">${esc(m.category)}</span>` : '') +
+      `<span class="check">✓</span></div>` +
+      `<div class="meta"><div class="name" title="${esc(m.name)}">${esc(m.name)}</div><div class="sub">${sub}</div></div>` +
+      `</button>`;
+  }).join('') : '<div class="empty">Tidak ada model yang cocok.</div>';
+}
+
+function renderDetail() {
+  const list = [...chosen].sort((a, b) => a - b);
+  $('ctaModel').textContent = list.length > 1 ? `${list.length} barang` : (MODELS[list[0]] ? MODELS[list[0]].name : '');
+
+  // Banyak barang: tampilkan daftar barang terpilih
+  if (list.length > 1) {
+    $('detail').innerHTML = `<div class="dmulti"><span class="label">${list.length} barang terpilih</span>` +
+      `<div class="chosen-list">` + list.map((i) => {
+        const t = templates[i];
+        return `<div class="chosen-item"><span class="ph">${thumbs[i] ? `<img src="${thumbs[i]}" alt="">` : ICON_CUBE}</span>` +
+          `<span class="n">${esc(MODELS[i].name)}</span>` +
+          `<span class="d">${t ? `${cm(t.size.x)} × ${cm(t.size.z)} × ${cm(t.size.y)} cm` : 'Memuat…'}</span></div>`;
+      }).join('') + `</div></div>`;
+    return;
+  }
+
+  const idx = list.length ? list[0] : modelIndex;
+  const m = MODELS[idx], t = templates[idx], st = loadState[idx];
+  if (!m) return;
+  const pic = thumbs[idx] ? `<img src="${thumbs[idx]}" alt="">` : ICON_CUBE;
+  const dims = t ? dimChips(t.size)
+    : `<span class="loading-txt">${st === 'fail' ? 'Gagal dimuat' : 'Memuat…'}</span>`;
+  $('detail').innerHTML =
+    `<div class="dthumb">${pic}</div><div class="dbody">` +
+    `<span class="label">Model terpilih${m.category ? ' · ' + esc(m.category) : ''}</span>` +
+    `<div class="dname">${esc(m.name)}</div><div class="dims">${dims}</div>` +
+    (m.desc ? `<p class="desc">${esc(m.desc)}</p>` : '') + `</div>`;
+}
+
+// Jadikan model i sebagai benda aktif untuk ditaruh (pakai tombol pilihan model yang sudah ada)
+function setActive(i) {
+  const chip = $('models').children[i];
+  if (chip) chip.click(); else modelIndex = i;
+}
+
+// Klik kartu katalog
+function pick(i) {
+  if (loadState[i] === 'fail') return;
+  if (pickMode === 'single') {
+    chosen.clear();
+    chosen.add(i);
+    setActive(i);
+  } else if (chosen.has(i)) {
+    if (chosen.size === 1) return;            // minimal 1 barang tetap terpilih
+    chosen.delete(i);
+    if (modelIndex === i) setActive([...chosen][0]);
+  } else {
+    chosen.add(i);
+    setActive(i);
+  }
+  applyChosen();
+  if (pickMode === 'single' && startEl.classList.contains('browsing')) setBrowsing(false);
+}
+
+function setMode(mode) {
+  pickMode = mode;
+  if (mode === 'single') {
+    const keep = chosen.has(modelIndex) ? modelIndex : [...chosen][0];
+    chosen.clear();
+    if (keep !== undefined) chosen.add(keep);
+  }
+  [...$('modeSeg').children].forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  $('pickAllBtn').hidden = mode !== 'multi';
+  applyChosen();
+}
+
+// Terapkan pilihan ke katalog, detail, tombol benda di AR, dan pratinjau 3D
+function applyChosen() {
+  [...$('models').children].forEach((b, i) => { b.style.display = chosen.has(i) ? '' : 'none'; });
+  if (!chosen.has(modelIndex) && chosen.size) setActive([...chosen][0]);
+  renderCatalog();
+  renderDetail();
+  if (previewReady) layoutPreview();
+}
+
+// Tampilkan hanya barang terpilih di pratinjau, dijajarkan di tengah grid
+function layoutPreview() {
+  const vis = [];
+  let k = 0, total = 0, maxDim = 0.2;
+  templates.forEach((t, i) => {
+    const c = previewGroup.children[++k];      // urutan sama seperti buildPreview; anak ke-0 = grid
+    if (!c) return;
+    c.visible = chosen.has(i);
+    if (c.visible) { vis.push([c, t]); total += t.size.x + 0.05; }
+  });
+  let x = -total / 2;
+  for (const [c, t] of vis) {
+    c.position.x = x + t.size.x / 2;
+    x += t.size.x + 0.05;
+    maxDim = Math.max(maxDim, t.size.x, t.size.y, t.size.z);
+  }
+  const span = Math.max(total, maxDim);
+  overview = {
+    pos: new THREE.Vector3(0, maxDim * 0.8 + 0.05, span * 1.4 + 0.2),
+    target: new THREE.Vector3(0, maxDim / 2, 0),
+  };
+  camera.far = Math.max(20, span * 10);
+  camera.updateProjectionMatrix();
+  flyTo(overview.pos, overview.target);
+}
+
+function setBrowsing(on) {
+  startEl.classList.toggle('browsing', on);
+  $('browseBtn').firstChild.textContent = on ? 'Tutup ' : 'Lihat semua ';
+  requestAnimationFrame(updateViewOffset);
+}
+
+// Tambahkan gambar mini ke tombol pilihan benda di layar AR
+function decorateModelChips() {
+  [...$('models').children].forEach((b, i) => {
+    if (!thumbs[i] || b.querySelector('img')) return;
+    const img = new Image();
+    img.src = thumbs[i];
+    img.alt = '';
+    b.prepend(img);
+  });
+}
+
+// Gambar mini katalog: render model sekali ke kanvas kecil terpisah
+function makeThumb(i) {
+  if (MODELS[i].thumb) { thumbs[i] = MODELS[i].thumb; return; }   // pakai gambar dari models.js jika ada
+  const t = templates[i];
+  if (!t) return;
+  try {
+    if (!thumbRenderer) {
+      thumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      thumbRenderer.setPixelRatio(1);
+      thumbRenderer.setSize(320, 240);
+    }
+    const ts = new THREE.Scene();
+    ts.add(new THREE.HemisphereLight(0xffffff, 0x888899, 2.5));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.5);
+    dl.position.set(0.5, 1, 0.3);
+    ts.add(dl, t.wrap.clone(true));
+    const r = Math.max(t.size.length() / 2, 0.005);
+    const cam = new THREE.PerspectiveCamera(30, 320 / 240, r / 100, r * 100);
+    const target = new THREE.Vector3(0, t.size.y / 2, 0);
+    const dir = new THREE.Vector3(0.8, 0.55, 1.2).normalize();
+    cam.position.copy(target).addScaledVector(dir, (r / Math.sin(THREE.MathUtils.degToRad(15))) * 1.05);
+    cam.lookAt(target);
+    thumbRenderer.render(ts, cam);
+    thumbs[i] = thumbRenderer.domElement.toDataURL('image/png');
+  } catch (err) {
+    // gambar mini bersifat opsional; kartu tetap tampil dengan ikon
+  }
+}
+
+function flyTo(pos, target) {
+  tween = { p0: camera.position.clone(), t0: controls.target.clone(), pos: pos.clone(), target: target.clone(), start: performance.now() };
+  requestAnimationFrame(stepTween);
+}
+
+function stepTween(now) {
+  if (!tween || renderer.xr.isPresenting) { tween = null; return; }
+  const k = Math.min(1, (now - tween.start) / 700), e = 1 - Math.pow(1 - k, 3);
+  camera.position.lerpVectors(tween.p0, tween.pos, e);
+  controls.target.lerpVectors(tween.t0, tween.target, e);
+  if (k < 1) requestAnimationFrame(stepTween); else tween = null;
+}
+
+// Geser titik tengah pratinjau ke area yang tidak tertutup panel
+// (laptop: kanan panel katalog; HP: antara judul dan panel bawah)
+function updateViewOffset() {
+  if (renderer.xr.isPresenting || startEl.style.display === 'none') return;
+  const W = innerWidth, H = innerHeight;
+  let cx = W / 2, cy = H / 2;
+  if (W >= 900) {
+    cx = (document.querySelector('.side').getBoundingClientRect().right + W) / 2;
+  } else if (!startEl.classList.contains('browsing')) {
+    const top = document.querySelector('.hero').getBoundingClientRect().bottom;
+    const bottom = document.querySelector('.stage-ui').getBoundingClientRect().top;
+    if (bottom > top) cy = (top + bottom) / 2;
+  }
+  const dx = cx - W / 2, dy = cy - H / 2;
+  const fw = W + 2 * Math.abs(dx), fh = H + 2 * Math.abs(dy);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(BASE_FOV) / 2) * fh / H));
+  camera.aspect = fw / fh;
+  camera.setViewOffset(fw, fh, Math.abs(dx) - dx, Math.abs(dy) - dy, W, H);
+}
+
+// Material model fotogrametri: tampilkan dua sisi (model sering bolong di belakang)
+// dan, jika UNLIT, pakai warna tekstur foto tanpa efek cahaya tambahan
+function fixMaterials(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    const fixed = list.map((m) => {
+      if (UNLIT) {
+        return new THREE.MeshBasicMaterial({
+          map: m.map || null,
+          color: m.color ? m.color.clone() : 0xffffff,
+          vertexColors: !!m.vertexColors,
+          transparent: !!m.transparent,
+          opacity: m.opacity ?? 1,
+          side: THREE.DoubleSide,
+        });
+      }
+      m.metalness = 0;
+      m.roughness = 1;
+      m.side = THREE.DoubleSide;
+      return m;
+    });
+    o.material = Array.isArray(o.material) ? fixed : fixed[0];
+  });
+}
+
+// Jajarkan semua model di atas grid untuk pratinjau
+function buildPreview() {
+  let x = 0, maxDim = 0.2;
+  const list = templates.filter(Boolean);
+  const totalWidth = list.reduce((sum, t) => sum + t.size.x + 0.05, 0);
+  x = -totalWidth / 2;
+  for (const t of list) {
+    const c = t.wrap.clone(true);
+    c.position.x = x + t.size.x / 2;
+    x += t.size.x + 0.05;
+    previewGroup.add(c);
+    maxDim = Math.max(maxDim, t.size.x, t.size.y, t.size.z);
+  }
+  const span = Math.max(totalWidth, maxDim);
+  controls.target.set(0, maxDim / 2, 0);
+  camera.position.set(0, maxDim * 0.8 + 0.05, span * 1.4 + 0.2);
+  camera.far = Math.max(20, span * 10);
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+
+async function startAR() {
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test', 'dom-overlay'],
+      domOverlay: { root: overlayEl },
+    });
+  } catch (err) {
+    $('startMsg').textContent = 'Gagal memulai AR: ' + err.message;
+    return;
+  }
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  refSpace = renderer.xr.getReferenceSpace();
+  const viewerSpace = await session.requestReferenceSpace('viewer');
+  hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+
+  session.addEventListener('select', onSelect);
+  session.addEventListener('end', () => {
+    hitTestSource = null;
+    reticle.visible = false;
+    previewGroup.visible = true;
+    overlayEl.style.display = 'none';
+    startEl.style.display = 'flex';
+  });
+  previewGroup.visible = false;
+  overlayEl.style.display = 'block';
+  startEl.style.display = 'none';
+}
+
+function onFrame(time, frame) {
+  if (!renderer.xr.isPresenting) controls.update();
+  if (frame && hitTestSource) {
+    const results = frame.getHitTestResults(hitTestSource);
+    if (results.length) {
+      const pose = results[0].getPose(refSpace);
+      reticle.matrix.fromArray(pose.transform.matrix);
+      reticle.visible = true;
+    } else {
+      reticle.visible = false;
+    }
+    if (moveMode && selected && reticle.visible) {
+      selected.obj.position.setFromMatrixPosition(reticle.matrix);
+    }
+  }
+  updateStatus();
+  renderer.render(scene, camera);
+}
+
+// Tap layar: pilih benda yang disentuh
+function onSelect(e) {
+  const pose = e.frame.getPose(e.inputSource.targetRaySpace, refSpace);
+  if (!pose) return;
+  const m = new THREE.Matrix4().fromArray(pose.transform.matrix);
+  const origin = new THREE.Vector3().setFromMatrixPosition(m);
+  const dir = new THREE.Vector3(0, 0, -1).transformDirection(m);
+  raycaster.set(origin, dir);
+  const hits = raycaster.intersectObjects(placed.map((p) => p.obj), true);
+  if (!hits.length) return;
+  let o = hits[0].object;
+  while (o && !placed.some((p) => p.obj === o)) o = o.parent;
+  const item = placed.find((p) => p.obj === o);
+  if (item) { selected = item; showToast('Dipilih: ' + item.name); }
+}
+
+// ===== Aksi tombol =====
+
+function buildModelButtons() {
+  const wrap = $('models');
+  MODELS.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.textContent = m.name;
+    b.className = 'sec' + (i === 0 ? ' sel' : '');
+    b.onclick = () => {
+      modelIndex = i;
+      [...wrap.children].forEach((c, j) => c.classList.toggle('sel', j === i));
+    };
+    wrap.appendChild(b);
+  });
+}
+
+function bindButtons() {
+  $('placeBtn').onclick = placeObject;
+  $('moveBtn').onclick = () => {
+    if (!selected) return showToast('Pilih benda dulu (tap bendanya)');
+    moveMode = !moveMode;
+    $('moveBtn').querySelector('.lbl').textContent = moveMode ? 'Selesai' : 'Pindah';
+    $('moveBtn').classList.toggle('on', moveMode);
+  };
+  $('nextBtn').onclick = () => {
+    if (!placed.length) return;
+    const i = placed.indexOf(selected);
+    selected = placed[(i + 1) % placed.length];
+  };
+  $('delBtn').onclick = () => {
+    if (!selected) return;
+    scene.remove(selected.obj, selected.line);
+    placed.splice(placed.indexOf(selected), 1);
+    selected = null;
+    stopMove();
+  };
+  const rot = (deg) => { if (selected) selected.obj.rotation.y += THREE.MathUtils.degToRad(deg); };
+  $('rotL15').onclick = () => rot(15);
+  $('rotL5').onclick = () => rot(5);
+  $('rotR5').onclick = () => rot(-5);
+  $('rotR15').onclick = () => rot(-15);
+  $('cornerBtn').onclick = addDeskCorner;
+  $('clearDeskBtn').onclick = () => { deskPts.length = 0; redrawDesk(); };
+  $('resetBtn').onclick = () => {
+    for (const p of placed) scene.remove(p.obj, p.line);
+    placed.length = 0;
+    selected = null;
+    deskPts.length = 0;
+    redrawDesk();
+    stopMove();
+  };
+  $('exitBtn').onclick = () => session && session.end();
+  // Ringkas panel: sembunyikan grup Putar & Meja supaya layar AR lebih lega
+  $('collapseBtn').onclick = () => {
+    const c = $('panel').classList.toggle('collapsed');
+    $('collapseBtn').firstChild.textContent = c ? 'Lengkap ' : 'Ringkas ';
+  };
+}
+
+function stopMove() {
+  moveMode = false;
+  $('moveBtn').querySelector('.lbl').textContent = 'Pindah';
+  $('moveBtn').classList.remove('on');
+}
+
+function placeObject() {
+  if (!reticle.visible) return showToast('Arahkan lingkaran putih ke meja dulu');
+  const t = templates[modelIndex];
+  if (!t) return showToast('Model ini gagal dimuat');
+
+  const obj = t.wrap.clone(true);
+  obj.position.setFromMatrixPosition(reticle.matrix);
+  // Hadapkan sisi depan benda ke kamera
+  const camPos = new THREE.Vector3();
+  renderer.xr.getCamera().getWorldPosition(camPos);
+  obj.rotation.y = Math.atan2(camPos.x - obj.position.x, camPos.z - obj.position.z);
+  scene.add(obj);
+
+  nameCounter[t.name] = (nameCounter[t.name] || 0) + 1;
+  const line = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints([0, 1, 2, 3].map(() => new THREE.Vector3())),
+    new THREE.LineBasicMaterial({ color: 0x00ff66 })
+  );
+  scene.add(line);
+
+  const item = { name: `${t.name} #${nameCounter[t.name]}`, obj, size: t.size, line };
+  placed.push(item);
+  selected = item;
+}
+
+function addDeskCorner() {
+  if (!reticle.visible) return showToast('Arahkan lingkaran putih ke sudut meja');
+  deskPts.push(new THREE.Vector3().setFromMatrixPosition(reticle.matrix));
+  redrawDesk();
+}
+
+function redrawDesk() {
+  if (deskLine) { scene.remove(deskLine); deskLine = null; }
+  if (deskPts.length < 2) return;
+  const pts = deskPts.map((p) => p.clone().add(new THREE.Vector3(0, 0.002, 0)));
+  deskLine = new (deskPts.length >= 3 ? THREE.LineLoop : THREE.Line)(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0xffd400 })
+  );
+  scene.add(deskLine);
+}
+
+// ===== Cek muat =====
+
+// 4 sudut alas benda di dunia (bidang x-z)
+function footprint(item) {
+  const hx = item.size.x / 2, hz = item.size.z / 2;
+  item.obj.updateMatrixWorld();
+  return [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) =>
+    new THREE.Vector3(x, 0, z).applyMatrix4(item.obj.matrixWorld));
+}
+
+function pointInPolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.z > p.z) !== (b.z > p.z) &&
+        p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function project(poly, ax, az) {
+  let min = Infinity, max = -Infinity;
+  for (const p of poly) { const d = p.x * ax + p.z * az; min = Math.min(min, d); max = Math.max(max, d); }
+  return [min, max];
+}
+
+// Kedalaman tumpang-tindih dua persegi panjang (0 jika tidak bersentuhan)
+function overlapDepth(a, b) {
+  let depth = Infinity;
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i++) {
+      const p1 = poly[i], p2 = poly[(i + 1) % poly.length];
+      let ax = -(p2.z - p1.z), az = p2.x - p1.x;
+      const len = Math.hypot(ax, az);
+      if (len < 1e-9) continue;
+      ax /= len; az /= len;
+      const [amin, amax] = project(a, ax, az), [bmin, bmax] = project(b, ax, az);
+      const o = Math.min(amax, bmax) - Math.max(amin, bmin);
+      if (o <= 0) return 0;
+      depth = Math.min(depth, o);
+    }
+  }
+  return depth;
+}
+
+function updateStatus() {
+  const feet = placed.map(footprint);
+  let problems = 0, selectedStatus = '';
+
+  placed.forEach((item, i) => {
+    let status = 'MUAT';
+    if (deskPts.length < 3) status = 'TANDAI MEJA DULU';
+    else if (!feet[i].every((c) => pointInPolygon(c, deskPts))) status = 'KELUAR DARI MEJA';
+    if (status !== 'TANDAI MEJA DULU') {
+      placed.forEach((other, j) => {
+        if (j !== i && status === 'MUAT' && overlapDepth(feet[i], feet[j]) > OVERLAP_TOLERANCE)
+          status = 'BERTABRAKAN dengan ' + other.name;
+      });
+    }
+    const ok = status === 'MUAT';
+    if (!ok) problems++;
+    item.line.material.color.set(ok ? 0x00ff66 : 0xff3333);
+    item.line.geometry.setFromPoints(feet[i].map((c) => c.setY(item.obj.position.y + 0.003)));
+    if (item === selected) selectedStatus = status;
+  });
+
+  // ----- Tampilan panel info (hanya presentasi, tidak mengubah hasil cek) -----
+  const totalCls = problems ? 'bad' : (placed.length ? 'ok' : 'neutral');
+  let html = `<div class="info-head">` +
+    `<span class="cur">${ICON_CUBE}<span>Benda untuk ditaruh: <b>${esc(MODELS[modelIndex].name)}</b></span></span>` +
+    `<span class="badge ${totalCls}"><span class="dot"></span>Total: ${placed.length} benda · ${problems} bermasalah</span>` +
+    `</div>`;
+
+  const deskColor = deskPts.length >= 3 ? 'var(--ok)' : 'var(--warn)';
+  if (deskPts.length >= 2) {
+    const sides = [];
+    const n = deskPts.length >= 3 ? deskPts.length : 1;
+    for (let i = 0; i < n; i++) {
+      const a = deskPts[i], b = deskPts[(i + 1) % deskPts.length];
+      sides.push((Math.hypot(b.x - a.x, b.z - a.z) * 100).toFixed(1));
+    }
+    html += `<div class="kv"><span class="dot" style="background:${deskColor}"></span>` +
+            `<span>Meja: <b>${deskPts.length} titik</b> · sisi <b>${sides.join(' / ')} cm</b></span></div>`;
+  } else {
+    html += `<div class="kv"><span class="dot" style="background:${deskColor}"></span>` +
+            `<span>Meja: <b>${deskPts.length} titik</b> (tandai minimal 3 sudut)</span></div>`;
+  }
+
+  if (selected) {
+    const s = selected.size;
+    const cls = selectedStatus === 'MUAT' ? 'ok' : (selectedStatus === 'TANDAI MEJA DULU' ? 'warn' : 'bad');
+    const icon = cls === 'ok' ? '✓' : (cls === 'warn' ? '!' : '✕');
+    html += `<div class="selcard"><div>` +
+            `<div class="selname">${esc(selected.name)}</div>` +
+            `<div class="seldim">${cm(s.x)} × ${cm(s.z)} × ${cm(s.y)} cm (P × L × T)</div></div>` +
+            `<span class="badge lg ${cls}">${icon} ${esc(selectedStatus)}</span></div>`;
+  } else if (placed.length) {
+    html += `<div class="kv">Tap benda di layar untuk memilihnya.</div>`;
+  } else {
+    html += `<div class="kv">Arahkan lingkaran putih ke meja, lalu tekan <b>Taruh</b>.</div>`;
+  }
+
+  if (toast && performance.now() < toastUntil) html += `<div class="toast">${esc(toast)}</div>`;
+  // Hanya tulis ulang DOM jika isinya berubah (dipanggil tiap frame)
+  if (html !== lastInfoHtml) { infoEl.innerHTML = html; lastInfoHtml = html; }
+}
+
+function showToast(msg) {
+  toast = msg;
+  toastUntil = performance.now() + 2500;
+}
+</script>
+</body>
+</html>
