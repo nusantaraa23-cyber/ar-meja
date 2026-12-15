@@ -15,7 +15,9 @@ export const MODELS = [
   { name: 'Sepatu', file: 'models/sepatu.glb', scale: 1, rotX: 0,
     desc: 'Sepatu hasil pemodelan fotogrametri.', thumb: '' },
   { name: 'Mouse', file: 'models/mouse.glb', scale: 1, rotX: 0,
-    desc: 'Mouse komputer hasil pemindaian 3D dengan Scaniverse.', thumb: '' },
+    desc: 'Mouse hasil pemodelan fotogrametri.', thumb: '' },
+  { name: 'Keyboard', file: 'models/keyboard.glb', scale: 1, rotX: 0,
+    desc: 'Keyboard hasil pemodelan fotogrametri.', thumb: '' },
   // Tambah benda lain di sini, contoh:
   // { name: 'Lampu', file: 'models/lampu.glb', scale: 1, rotX: 0, desc: 'Lampu meja belajar.', thumb: '' },
 ];
