@@ -71,8 +71,10 @@
   .hero h1 { font-size: clamp(40px, 7vw, 66px); }
   .hero .lead { font-size: 17px; margin-top: 18px; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
-  .hero-art { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
-  .hero-art svg { width: 100%; height: auto; display: block; }
+  .hero-art { margin: 0; }
+  .hero-art svg { width: 100%; height: auto; display: block; border-radius: 20px; background: var(--surface-2);
+                  font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+  .hero-art figcaption { margin-top: 12px; font-size: 13.5px; color: var(--muted); }
 
   /* ----- Cara kerja ----- */
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -181,7 +183,7 @@
     <div class="wrap">
       <div>
         <h1>AR: Muat di Meja?</h1>
-        <p class="lead">Cek apakah sebuah barang muat di meja sebelum dipindah atau dibeli, memakai model 3D berskala nyata hasil fotogrametri.</p>
+        <p class="lead">Mau naruh barang di meja tapi ragu cukup apa nggak? Cek dulu lewat kamera HP. Barangnya difoto dari banyak sisi, diolah jadi model 3D pakai fotogrametri, terus skalanya disamain sama ukuran aslinya.</p>
         <div class="actions">
           <a class="btn btn-primary" href="ar.html">
             <svg class="i" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>
@@ -191,26 +193,41 @@
         </div>
       </div>
 
-      <!-- Ilustrasi: meja (garis putus-putus) dengan dua barang yang muat -->
-      <div class="hero-art" aria-hidden="true">
-        <svg viewBox="0 0 360 260" fill="none" stroke-linejoin="round">
-          <polygon points="30,150 190,70 330,140 170,220" fill="#eee9e1" stroke="#b3a99c" stroke-width="1.5" stroke-dasharray="6 6"/>
-          <!-- barang 1 -->
-          <polygon points="115,145 150,128 185,145 150,162" stroke="#2f7d4f" stroke-width="2" stroke-dasharray="4 3"/>
-          <polygon points="115,145 150,162 150,112 115,95" fill="#f5e4da" stroke="#c0582b" stroke-width="1.5"/>
-          <polygon points="150,162 185,145 185,95 150,112" fill="#ebcdbb" stroke="#c0582b" stroke-width="1.5"/>
-          <polygon points="115,95 150,78 185,95 150,112" fill="#fffdfa" stroke="#c0582b" stroke-width="1.5"/>
-          <!-- barang 2 -->
-          <polygon points="205,148 228,137 251,148 228,159" stroke="#2f7d4f" stroke-width="2" stroke-dasharray="4 3"/>
-          <polygon points="205,148 228,159 228,133 205,122" fill="#f5e4da" stroke="#c0582b" stroke-width="1.5"/>
-          <polygon points="228,159 251,148 251,122 228,133" fill="#ebcdbb" stroke="#c0582b" stroke-width="1.5"/>
-          <polygon points="205,122 228,111 251,122 228,133" fill="#fffdfa" stroke="#c0582b" stroke-width="1.5"/>
-          <!-- badge status -->
-          <rect x="236" y="22" width="100" height="30" rx="15" fill="#e3f1e8"/>
-          <text x="286" y="42" text-anchor="middle" fill="#2f7d4f" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, system-ui, sans-serif">✓ MUAT</text>
-          <text x="180" y="248" text-anchor="middle" fill="#6f675e" font-size="12" font-family="Plus Jakarta Sans, system-ui, sans-serif">Sudut meja ditandai lewat kamera HP</text>
+      <!-- Ilustrasi: meja aslinya kosong (hero-kosong), barangnya cuma ada di layar HP (hero-ar).
+           Kedua gambar dirender dari sudut kamera yang sama, jadi posisinya pas. -->
+      <figure class="hero-art">
+        <svg viewBox="0 0 1100 1040" role="img" aria-label="Meja kayu dilihat lewat layar HP. Di layar ada sepatu dan mouse dengan status muat, sedangkan meja aslinya kosong.">
+          <defs><clipPath id="layar"><rect x="287" y="36" width="486" height="968" rx="46"/></clipPath></defs>
+          <image href="img/hero-kosong.webp" width="1100" height="1040"/>
+          <rect width="1100" height="1040" fill="#1f1c19" opacity=".16"/>
+          <rect x="271" y="20" width="518" height="1000" rx="62" fill="#1b1917"/>
+          <g clip-path="url(#layar)">
+            <image href="img/hero-ar.webp" width="1100" height="1040"/>
+            <!-- garis meja, lalu alas sepatu dan mouse -->
+            <polygon points="-350,732 1352,844 1144,350 16,301" fill="none" stroke="#ffd400" stroke-width="5"/>
+            <g fill="none" stroke="#2be37c" stroke-width="5" stroke-linejoin="round">
+              <polyline points="335,458 355,526 689,482 665,444"/>
+              <polyline points="520,654 601,680 671,596 650,589"/>
+            </g>
+            <!-- panel info -->
+            <rect x="307" y="92" width="446" height="118" rx="24" fill="#161412" opacity=".88"/>
+            <text x="333" y="143" fill="#fff" font-size="32" font-weight="700">Sepatu</text>
+            <text x="333" y="184" fill="#cfc8bf" font-size="23">27.8 × 11.2 × 11.3 cm</text>
+            <rect x="596" y="124" width="136" height="54" rx="27" fill="#1f5c3a"/>
+            <text x="664" y="160" text-anchor="middle" fill="#9df0bf" font-size="25" font-weight="700">✓ MUAT</text>
+            <!-- tombol -->
+            <rect x="307" y="884" width="446" height="92" rx="26" fill="#161412" opacity=".88"/>
+            <rect x="321" y="898" width="200" height="64" rx="16" fill="#e07a45"/>
+            <rect x="535" y="898" width="204" height="64" rx="16" fill="#3a3531"/>
+            <g font-size="25" font-weight="700" text-anchor="middle">
+              <text x="421" y="939" fill="#1f1c19">Taruh</text>
+              <text x="637" y="939" fill="#fff">Pindah</text>
+            </g>
+          </g>
+          <circle cx="530" cy="62" r="10" fill="#1b1917"/>
         </svg>
-      </div>
+        <figcaption>Ilustrasi. Aslinya meja ini kosong, sepatu sama mouse-nya cuma muncul di layar HP.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -220,7 +237,7 @@
       <div class="sec-head">
         <div>
           <span class="kicker">Cara kerja</span>
-          <h2>Dari foto ke meja Anda</h2>
+          <h2>Bagaimana foto bisa menjadi model objek 3d di mejamu?</h2>
         </div>
       </div>
       <div class="steps">
@@ -229,24 +246,24 @@
             <div class="step-icon"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></div>
             <span class="step-no">01</span>
           </div>
-          <h3>Foto barang</h3>
-          <p>Barang dipotret dari banyak sudut dengan pertampalan foto yang cukup.</p>
+          <h3>Foto barangnya</h3>
+          <p>Barangnya difoto memutar dari segala sisi. Antar foto harus saling tumpang tindih, sekitar 60&ndash;80%, biar titik yang sama kelihatan di beberapa foto.</p>
         </article>
         <article class="step">
           <div class="step-top">
             <div class="step-icon"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg></div>
             <span class="step-no">02</span>
           </div>
-          <h3>Model 3D</h3>
-          <p>Foto diolah dengan fotogrametri menjadi model 3D, lalu diskalakan ke ukuran sebenarnya.</p>
+          <h3>Olah jadi model 3D</h3>
+          <p>Software mencocokkan titik yang sama di foto-foto tadi buat ngitung posisi kamera dan bentuk barangnya. Habis itu skalanya disamakan dengan ukuran asli.</p>
         </article>
         <article class="step">
           <div class="step-top">
             <div class="step-icon"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 10l3-2 3 2v4l-3 2-3-2z"/></svg></div>
             <span class="step-no">03</span>
           </div>
-          <h3>Cek di AR</h3>
-          <p>Tandai sudut meja lewat kamera HP, taruh modelnya, dan lihat statusnya: muat atau tidak.</p>
+          <h3>Cek di meja</h3>
+          <p>Arahkan HP ke meja, tandai sudut-sudutnya, terus taruh modelnya. Kalau alasnya masih di dalam garis meja dan tidak nabrak barang lain, statusnya akan muncul sebagai MUAT.</p>
         </article>
       </div>
     </div>
